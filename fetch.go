@@ -41,5 +41,8 @@ func FetchSchemaHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer resp.Body.Close()
+	// Never let the browser guess the type of fetched content.
+	w.Header().Set("Content-Type", "application/schema+json")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	io.Copy(w, resp.Body)
 }
