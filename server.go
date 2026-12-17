@@ -37,8 +37,8 @@ func DiagnosticsHandler(w http.ResponseWriter, r *http.Request) {
 // ReportHandler returns a stored parse report by name.
 // GET /report?name=<file>
 func ReportHandler(w http.ResponseWriter, r *http.Request) {
-	name := r.URL.Query().Get("name")
-	data, err := os.ReadFile(filepath.Join(reportsDir, name))
+	reportName := r.URL.Query().Get("name")
+	data, err := os.ReadFile(filepath.Join(reportsDir, reportName))
 	if err != nil {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
