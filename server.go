@@ -1,15 +1,18 @@
 package main
 
 import (
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 )
 
 // hostPattern allows plain hostnames and IPv4 addresses only.
 var hostPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$`)
+
+// reportNamePattern allows a single plain file name: no separators, no "..".
+var reportNamePattern = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$`)
 
 // reportsDir holds the generated parse reports served by ReportHandler.
 const reportsDir = "/var/lib/parser/reports"
@@ -38,7 +41,24 @@ func DiagnosticsHandler(w http.ResponseWriter, r *http.Request) {
 // GET /report?name=<file>
 func ReportHandler(w http.ResponseWriter, r *http.Request) {
 	reportName := r.URL.Query().Get("name")
-	data, err := os.ReadFile(filepath.Join(reportsDir, reportName))
+	if !reportNamePattern.MatchString(reportName) {
+		http.Error(w, "invalid report name", http.StatusBadRequest)
+		return
+	}
+	// os.Root confines every open to reportsDir, including through symlinks.
+	root, err := os.OpenRoot(reportsDir)
+	if err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	defer root.Close()
+	f, err := root.Open(reportName)
+	if err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	defer f.Close()
+	data, err := io.ReadAll(f)
 	if err != nil {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
